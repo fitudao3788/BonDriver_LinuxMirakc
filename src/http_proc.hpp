@@ -54,13 +54,9 @@ public:
 class MirakcConnectHttp : public MirakcConnectBase
 {
 private:
-#if 1
 	struct sockaddr_in s_addr;
-#else
-	struct addrinfo hints;
-	struct addrinfo *addr;
-#endif
-	
+	bool resolved;
+
 public:
 	MirakcConnectHttp( char *host, short port );
 	int connect();
@@ -82,35 +78,45 @@ public:
 
 MirakcConnectHttp::MirakcConnectHttp( char *host, short port )
 {
-#if 1
-	s_addr.sin_addr.s_addr = inet_addr( host );
-	s_addr.sin_port        = htons( port );
-	s_addr.sin_family      = AF_INET;
-#endif
+	struct addrinfo hints;
+	struct addrinfo *addr = NULL;
+	int ret;
 
-#if 0
-	memset( &hints, 0, sizeof(hints) );
+	memset( &s_addr, 0, sizeof( s_addr ) );
+	resolved = false;
+
+	memset( &hints, 0, sizeof( hints ) );
 	hints.ai_socktype = SOCK_STREAM;
 	hints.ai_family = AF_INET;
 
-	int ret; 
-	
 	ret = getaddrinfo( host, NULL, &hints, &addr );
-	if( ret != 0 ) {
-		// error
+	if( ret != 0 || addr == NULL ) {
+		ERROR_OUTPUT( "getaddrinfo failed (%s): %s", host, gai_strerror( ret ) );
+		return;
 	}
-#endif
+
+	memcpy( &s_addr, addr->ai_addr, sizeof( s_addr ) );
+	freeaddrinfo( addr );
+
+	s_addr.sin_port   = htons( port );
+	s_addr.sin_family = AF_INET;
+
+	resolved = true;
 }
 
 
 int MirakcConnectHttp::connect()
 {
 	int ret;
-	
+
+	if( !resolved ) {
+		return -1;
+	}
+
 	s = socket(AF_INET, SOCK_STREAM, 0);
 
 	ret = ::connect( s, (sockaddr *)&s_addr, sizeof( s_addr ) );
-	
+
 	return ret;
 }
 
