@@ -72,9 +72,9 @@ bool Config::Load(const std::string& path)
 			continue;
 		}
 
-		if (p[len] == '\r') {
+		if (len && p[len - 1] == '\r') {
 			// CRLF
-			p[len--] = '\0';
+			p[--len] = '\0';
 		}
 
 		switch (*p) {
